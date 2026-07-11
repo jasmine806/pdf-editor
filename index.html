@@ -1,0 +1,795 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>硃批 · PDF 文字編輯器</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@500;700;900&family=Noto+Sans+TC:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
+<style>
+  :root{
+    --bg:#F7F2E9;
+    --paper:#FFFFFF;
+    --paper-soft:#FBF7EF;
+    --ink:#211D1A;
+    --ink-soft:#6E6459;
+    --ink-faint:#A79C8D;
+    --accent:#A5312A;
+    --accent-dark:#7C231D;
+    --accent-soft:#F1DAD3;
+    --accent-soft2:#FBEDE9;
+    --border:#E7DECD;
+    --radius:14px;
+    --shadow: 0 1px 2px rgba(33,29,26,0.04), 0 8px 24px rgba(33,29,26,0.06);
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:var(--bg);
+    background-image:
+      radial-gradient(circle at 1px 1px, rgba(33,29,26,0.05) 1px, transparent 0);
+    background-size: 22px 22px;
+    color:var(--ink);
+    font-family:"Noto Sans TC",-apple-system,BlinkMacSystemFont,sans-serif;
+    min-height:100vh;
+    display:flex;
+    flex-direction:column;
+  }
+  .mono{font-family:"JetBrains Mono",monospace;}
+
+  /* ---------- Header ---------- */
+  header{
+    display:flex;align-items:center;justify-content:space-between;
+    padding:16px 28px;
+    background:rgba(247,242,233,0.88);
+    backdrop-filter:blur(6px);
+    border-bottom:1px solid var(--border);
+    position:sticky;top:0;z-index:40;
+  }
+  .brand{display:flex;align-items:center;gap:12px;}
+  .seal{
+    width:38px;height:38px;border-radius:8px;
+    background:linear-gradient(155deg,var(--accent),var(--accent-dark));
+    display:flex;align-items:center;justify-content:center;
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,0.15), var(--shadow);
+    flex-shrink:0;
+  }
+  .seal svg{width:22px;height:22px;}
+  .brand-text h1{
+    font-family:"Noto Serif TC",serif;
+    font-size:19px;font-weight:900;margin:0;letter-spacing:0.04em;
+    color:var(--ink);
+  }
+  .brand-text p{
+    margin:1px 0 0;font-size:11px;color:var(--ink-soft);
+    letter-spacing:0.14em;text-transform:uppercase;font-family:"JetBrains Mono",monospace;
+  }
+  .privacy-pill{
+    display:flex;align-items:center;gap:6px;
+    font-size:12px;color:var(--ink-soft);
+    background:var(--paper-soft);
+    border:1px solid var(--border);
+    padding:7px 14px;border-radius:999px;
+  }
+  .privacy-pill svg{width:13px;height:13px;flex-shrink:0;color:var(--accent);}
+
+  /* ---------- Upload Screen ---------- */
+  #uploadScreen{
+    flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    padding:60px 20px 90px;
+    text-align:center;
+  }
+  .eyebrow{
+    font-family:"JetBrains Mono",monospace;font-size:12px;letter-spacing:0.22em;
+    color:var(--accent);text-transform:uppercase;margin-bottom:14px;
+    display:flex;align-items:center;gap:10px;justify-content:center;
+  }
+  .eyebrow::before,.eyebrow::after{content:"";width:26px;height:1px;background:var(--accent-soft);}
+  #uploadScreen h2{
+    font-family:"Noto Serif TC",serif;font-weight:900;
+    font-size:clamp(30px,5vw,50px);margin:0 0 14px;line-height:1.3;color:var(--ink);
+  }
+  #uploadScreen h2 .stroke{position:relative;white-space:nowrap;}
+  #uploadScreen h2 .stroke svg{
+    position:absolute;left:-2%;bottom:-10px;width:104%;height:14px;
+  }
+  #uploadScreen > p.sub{
+    max-width:480px;color:var(--ink-soft);font-size:15.5px;line-height:1.9;margin:0 0 40px;
+  }
+  .dropzone{
+    width:min(560px,88vw);
+    border:1.5px dashed var(--ink-faint);
+    border-radius:var(--radius);
+    background:var(--paper);
+    padding:46px 30px;
+    cursor:pointer;
+    transition:border-color .18s ease, background .18s ease, transform .18s ease;
+    box-shadow:var(--shadow);
+  }
+  .dropzone:hover, .dropzone.dragover{
+    border-color:var(--accent);
+    background:var(--accent-soft2);
+    transform:translateY(-2px);
+  }
+  .dropzone .icon{
+    width:52px;height:52px;margin:0 auto 16px;border-radius:12px;
+    background:var(--accent-soft2);display:flex;align-items:center;justify-content:center;
+  }
+  .dropzone .icon svg{width:26px;height:26px;color:var(--accent);}
+  .dropzone strong{display:block;font-size:16px;margin-bottom:6px;}
+  .dropzone span{color:var(--ink-soft);font-size:13px;}
+  #fileInput{display:none;}
+  .feature-row{
+    margin-top:46px;display:flex;gap:28px;flex-wrap:wrap;justify-content:center;
+    max-width:640px;
+  }
+  .feature-row div{display:flex;flex-direction:column;align-items:center;gap:6px;width:150px;}
+  .feature-row .num{font-family:"JetBrains Mono",monospace;font-size:11px;color:var(--accent);}
+  .feature-row .lbl{font-size:13px;color:var(--ink-soft);line-height:1.6;}
+
+  /* ---------- Editor Screen ---------- */
+  #editorScreen{
+    display:none;
+    flex:1;
+    flex-direction:column;
+  }
+  .toolbar{
+    display:flex;align-items:center;gap:10px;flex-wrap:wrap;
+    padding:12px 24px;
+    background:var(--paper);
+    border-bottom:1px solid var(--border);
+    position:sticky;top:65px;z-index:30;
+  }
+  .tool-btn{
+    display:flex;align-items:center;gap:7px;
+    padding:8px 14px;border-radius:9px;border:1px solid var(--border);
+    background:var(--paper-soft);color:var(--ink);
+    font-size:13.5px;font-weight:500;cursor:pointer;
+    transition:all .15s ease;
+    font-family:inherit;
+  }
+  .tool-btn svg{width:15px;height:15px;flex-shrink:0;}
+  .tool-btn:hover{border-color:var(--ink-faint);}
+  .tool-btn.active{
+    background:var(--accent);border-color:var(--accent);color:#fff;
+  }
+  .tool-sep{width:1px;height:26px;background:var(--border);margin:0 4px;}
+  .tool-group{display:flex;align-items:center;gap:8px;}
+  .tool-group label{font-size:12px;color:var(--ink-soft);}
+  select.mini, input.mini{
+    border:1px solid var(--border);border-radius:8px;padding:6px 8px;
+    font-size:13px;font-family:inherit;background:var(--paper-soft);color:var(--ink);
+  }
+  input[type=color].mini{padding:2px;width:34px;height:32px;cursor:pointer;}
+  .spacer{flex:1;}
+  .primary-btn{
+    display:flex;align-items:center;gap:8px;
+    background:var(--accent);color:#fff;border:none;
+    padding:9px 18px;border-radius:9px;font-size:13.5px;font-weight:600;
+    cursor:pointer;font-family:inherit;
+    box-shadow:0 4px 12px rgba(165,49,42,0.28);
+  }
+  .primary-btn:hover{background:var(--accent-dark);}
+  .primary-btn:disabled{opacity:0.5;cursor:not-allowed;box-shadow:none;}
+  .primary-btn svg{width:15px;height:15px;}
+
+  .editor-body{
+    flex:1;display:flex;
+    min-height:0;
+  }
+  .page-rail{
+    width:150px;flex-shrink:0;
+    background:var(--paper-soft);
+    border-right:1px solid var(--border);
+    padding:14px 10px;overflow-y:auto;
+  }
+  .page-thumb{
+    border:2px solid transparent;border-radius:8px;overflow:hidden;
+    margin-bottom:10px;cursor:pointer;background:#fff;box-shadow:var(--shadow);
+    position:relative;
+  }
+  .page-thumb.current{border-color:var(--accent);}
+  .page-thumb img{width:100%;display:block;}
+  .page-thumb .pnum{
+    position:absolute;bottom:4px;right:6px;background:rgba(33,29,26,0.7);color:#fff;
+    font-size:10px;padding:1px 6px;border-radius:6px;font-family:"JetBrains Mono",monospace;
+  }
+  .page-thumb .edited-dot{
+    position:absolute;top:5px;right:5px;width:8px;height:8px;border-radius:50%;
+    background:var(--accent);box-shadow:0 0 0 2px #fff;
+  }
+
+  .canvas-scroll{
+    flex:1;overflow:auto;padding:34px;display:flex;justify-content:center;align-items:flex-start;
+  }
+  .canvas-wrap{
+    position:relative;
+    box-shadow:0 2px 6px rgba(33,29,26,0.08), 0 20px 44px rgba(33,29,26,0.12);
+    background:#fff;
+    line-height:0;
+    max-width:100%;
+  }
+  .canvas-wrap canvas{
+    display:block;max-width:100%;height:auto;
+  }
+  .text-layer{position:absolute;inset:0;}
+  .tregion{
+    position:absolute;
+    border-radius:2px;
+    cursor:text;
+    transition:background .1s ease;
+    border:1px solid transparent;
+  }
+  .tregion:hover{
+    background:rgba(165,49,42,0.10);
+    border:1px dashed var(--accent);
+  }
+  .tregion.edited{
+    background:rgba(165,49,42,0.07);
+    border:1px solid rgba(165,49,42,0.45);
+  }
+  .add-mode .canvas-wrap{cursor:crosshair;}
+  .inline-editor{
+    position:absolute;
+    background:#fff;
+    border:1.5px solid var(--accent);
+    border-radius:3px;
+    outline:none;
+    resize:none;
+    padding:1px 2px;
+    line-height:1.25;
+    color:#111;
+    font-family:"Noto Sans TC",sans-serif;
+    box-shadow:0 4px 14px rgba(33,29,26,0.18);
+    z-index:50;
+  }
+
+  .helper-note{
+    max-width:340px;font-size:12px;color:var(--ink-soft);line-height:1.8;
+    padding:16px 18px;background:var(--paper-soft);border:1px solid var(--border);
+    border-radius:10px;margin:14px auto 0;
+  }
+  .empty-hint{
+    text-align:center;color:var(--ink-faint);font-size:13px;margin-top:10px;
+  }
+
+  #dropOverlay{
+    display:none;position:fixed;inset:0;background:rgba(165,49,42,0.08);
+    border:3px dashed var(--accent);z-index:100;align-items:center;justify-content:center;
+    font-size:22px;color:var(--accent-dark);font-weight:700;
+    font-family:"Noto Serif TC",serif;
+    pointer-events:none;
+  }
+  #loadingOverlay{
+    display:none;position:fixed;inset:0;background:rgba(247,242,233,0.92);
+    z-index:200;align-items:center;justify-content:center;flex-direction:column;gap:14px;
+  }
+  .spinner{
+    width:34px;height:34px;border-radius:50%;
+    border:3px solid var(--accent-soft);border-top-color:var(--accent);
+    animation:spin .8s linear infinite;
+  }
+  @keyframes spin{to{transform:rotate(360deg);}}
+  #loadingOverlay p{color:var(--ink-soft);font-size:14px;margin:0;}
+
+  @media (max-width:760px){
+    .page-rail{display:none;}
+    header{padding:12px 16px;}
+    .toolbar{top:61px;padding:10px 14px;}
+    .privacy-pill span{display:none;}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <div class="seal">
+      <svg viewBox="0 0 24 24" fill="none"><path d="M6 18L18 6M9 3l3 3-3 3-3-3 3-3zM15 15l3 3-3 3-3-3 3-3z" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </div>
+    <div class="brand-text">
+      <h1>硃批</h1>
+      <p>PDF Text Editor · 本機處理</p>
+    </div>
+  </div>
+  <div class="privacy-pill">
+    <svg viewBox="0 0 24 24" fill="none"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6l7-3z" stroke="currentColor" stroke-width="1.6"/></svg>
+    <span>檔案僅在你的瀏覽器中處理，不會上傳</span>
+  </div>
+</header>
+
+<!-- ============ UPLOAD SCREEN ============ -->
+<section id="uploadScreen">
+  <div class="eyebrow">硃筆點校 · 本機編輯</div>
+  <h2>直接在 <span class="stroke">PDF 上改字<svg viewBox="0 0 300 14" preserveAspectRatio="none"><path d="M2 8 C 60 2, 100 12, 150 6 S 240 2, 298 8" stroke="var(--accent)" stroke-width="4" fill="none" stroke-linecap="round"/></svg></span></h2>
+  <p class="sub">上傳 PDF，點一下文字區塊即可修改內容——不需要重新排版、不需要 Word，改完直接下載。</p>
+
+  <div class="dropzone" id="dropzone">
+    <div class="icon">
+      <svg viewBox="0 0 24 24" fill="none"><path d="M12 16V4M12 4l-4 4M12 4l4 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+    </div>
+    <strong>拖曳 PDF 到這裡，或點擊選擇檔案</strong>
+    <span>支援單一 PDF 檔案・大小依裝置效能而定</span>
+    <input type="file" id="fileInput" accept="application/pdf">
+  </div>
+
+  <div class="feature-row">
+    <div><span class="num">01</span><span class="lbl">點擊藍紅框線區塊<br>編輯原有文字</span></div>
+    <div><span class="num">02</span><span class="lbl">點擊空白處<br>新增一段文字</span></div>
+    <div><span class="num">03</span><span class="lbl">改好直接匯出<br>成新的 PDF</span></div>
+  </div>
+</section>
+
+<!-- ============ EDITOR SCREEN ============ -->
+<div id="editorScreen">
+  <div class="toolbar">
+    <button class="tool-btn active" id="modeEdit" title="編輯既有文字">
+      <svg viewBox="0 0 24 24" fill="none"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4L16.5 3.5z" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      編輯文字
+    </button>
+    <button class="tool-btn" id="modeAdd" title="新增文字">
+      <svg viewBox="0 0 24 24" fill="none"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      新增文字
+    </button>
+    <div class="tool-sep"></div>
+    <div class="tool-group">
+      <label>字級</label>
+      <select class="mini" id="fontSizeSelect">
+        <option value="10">10</option><option value="12">12</option>
+        <option value="14" selected>14</option><option value="16">16</option>
+        <option value="18">18</option><option value="22">22</option>
+        <option value="28">28</option><option value="36">36</option>
+      </select>
+    </div>
+    <div class="tool-group">
+      <label>顏色</label>
+      <input type="color" class="mini" id="colorPicker" value="#a5312a">
+    </div>
+    <div class="tool-sep"></div>
+    <button class="tool-btn" id="undoBtn" title="復原上一步">
+      <svg viewBox="0 0 24 24" fill="none"><path d="M9 14l-4-4 4-4M5 10h9a5 5 0 010 10h-1" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      復原
+    </button>
+    <button class="tool-btn" id="clearPageBtn" title="清除本頁所有編輯">
+      <svg viewBox="0 0 24 24" fill="none"><path d="M4 7h16M9 7V5a1 1 0 011-1h4a1 1 0 011 1v2m-8 0v12a2 2 0 002 2h6a2 2 0 002-2V7" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      清除本頁
+    </button>
+    <div class="spacer"></div>
+    <button class="tool-btn" id="reuploadBtn">重新上傳</button>
+    <button class="primary-btn" id="downloadBtn">
+      <svg viewBox="0 0 24 24" fill="none"><path d="M12 3v12m0 0l-4-4m4 4l4-4M5 19h14" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      下載 PDF
+    </button>
+  </div>
+
+  <div class="editor-body">
+    <div class="page-rail" id="pageRail"></div>
+    <div class="canvas-scroll" id="canvasScroll">
+      <div>
+        <div class="canvas-wrap" id="canvasWrap">
+          <canvas id="pageCanvas"></canvas>
+          <div class="text-layer" id="textLayer"></div>
+        </div>
+        <div class="helper-note">
+          原始 PDF 文字可能依編碼被拆成多個小區塊，若整行無法一次選取，請分段點擊各區塊個別修改。新增文字模式下，點擊任意空白處即可放入文字框。
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="dropOverlay">放開以上傳 PDF</div>
+<div id="loadingOverlay"><div class="spinner"></div><p id="loadingText">處理中…</p></div>
+
+<script>
+pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+
+const RENDER_SCALE = 2; // internal raster resolution multiplier
+
+// ---------- State ----------
+let pdfDoc = null;           // pdfjsLib document
+let numPages = 0;
+let currentPage = 1;
+let mode = "edit";           // 'edit' | 'add'
+let fileNameBase = "document";
+
+// per-page cache: { baseCanvas, viewport, textItems: [{str,xPct,yPctTop,wPct,hPct,fontHeightPx,index}] }
+const pageCache = new Map();
+// per-page edits: [{ id, xPct,yPctTop,wPct,hPct, fontHeightPx, color, text, covers:boolean }]
+const pageEdits = new Map();
+// undo stack: [{page, editObj}]
+const undoStack = [];
+
+const els = {
+  uploadScreen: document.getElementById("uploadScreen"),
+  editorScreen: document.getElementById("editorScreen"),
+  dropzone: document.getElementById("dropzone"),
+  fileInput: document.getElementById("fileInput"),
+  dropOverlay: document.getElementById("dropOverlay"),
+  loadingOverlay: document.getElementById("loadingOverlay"),
+  loadingText: document.getElementById("loadingText"),
+  canvas: document.getElementById("pageCanvas"),
+  canvasWrap: document.getElementById("canvasWrap"),
+  textLayer: document.getElementById("textLayer"),
+  pageRail: document.getElementById("pageRail"),
+  modeEdit: document.getElementById("modeEdit"),
+  modeAdd: document.getElementById("modeAdd"),
+  fontSizeSelect: document.getElementById("fontSizeSelect"),
+  colorPicker: document.getElementById("colorPicker"),
+  undoBtn: document.getElementById("undoBtn"),
+  clearPageBtn: document.getElementById("clearPageBtn"),
+  reuploadBtn: document.getElementById("reuploadBtn"),
+  downloadBtn: document.getElementById("downloadBtn"),
+  editorBody: document.querySelector(".editor-body"),
+};
+
+function showLoading(text){ els.loadingText.textContent = text||"處理中…"; els.loadingOverlay.style.display="flex"; }
+function hideLoading(){ els.loadingOverlay.style.display="none"; }
+
+// ---------- Upload handling ----------
+els.dropzone.addEventListener("click", ()=>els.fileInput.click());
+els.fileInput.addEventListener("change", e=>{
+  if(e.target.files[0]) loadFile(e.target.files[0]);
+});
+["dragenter","dragover"].forEach(evt=>{
+  window.addEventListener(evt, e=>{
+    e.preventDefault();
+    if(Array.from(e.dataTransfer.items||[]).some(i=>i.type==="application/pdf")){
+      els.dropOverlay.style.display="flex";
+    }
+  });
+});
+["dragleave","drop"].forEach(evt=>{
+  window.addEventListener(evt, e=>{
+    if(evt==="drop") e.preventDefault();
+    els.dropOverlay.style.display="none";
+  });
+});
+window.addEventListener("drop", e=>{
+  const f = e.dataTransfer.files[0];
+  if(f && f.type==="application/pdf") loadFile(f);
+});
+
+async function loadFile(file){
+  showLoading("正在讀取 PDF…");
+  try{
+    fileNameBase = file.name.replace(/\.pdf$/i,"") || "document";
+    const buf = await file.arrayBuffer();
+    pdfDoc = await pdfjsLib.getDocument({data: buf}).promise;
+    numPages = pdfDoc.numPages;
+    pageCache.clear(); pageEdits.clear(); undoStack.length = 0;
+    currentPage = 1;
+    els.uploadScreen.style.display = "none";
+    els.editorScreen.style.display = "flex";
+    await buildPageRail();
+    await showPage(1);
+  }catch(err){
+    console.error(err);
+    alert("無法讀取這個 PDF，檔案可能已損壞或受密碼保護。");
+  }finally{
+    hideLoading();
+  }
+}
+
+// ---------- Rendering ----------
+async function renderPageBase(pageNum){
+  if(pageCache.has(pageNum)) return pageCache.get(pageNum);
+  const page = await pdfDoc.getPage(pageNum);
+  const viewport = page.getViewport({scale: RENDER_SCALE});
+  const baseCanvas = document.createElement("canvas");
+  baseCanvas.width = Math.ceil(viewport.width);
+  baseCanvas.height = Math.ceil(viewport.height);
+  const ctx = baseCanvas.getContext("2d");
+  ctx.fillStyle="#fff"; ctx.fillRect(0,0,baseCanvas.width,baseCanvas.height);
+  await page.render({canvasContext: ctx, viewport}).promise;
+
+  const textContent = await page.getTextContent();
+  const textItems = [];
+  let idx = 0;
+  for(const item of textContent.items){
+    if(!item.str || !item.str.trim()) continue;
+    const tx = pdfjsLib.Util.transform(viewport.transform, item.transform);
+    const fontHeightPx = Math.hypot(tx[2], tx[3]);
+    const x = tx[4];
+    const yBaseline = tx[5];
+    const width = (item.width||0) * viewport.scale;
+    const top = yBaseline - fontHeightPx;
+    const height = fontHeightPx * 1.25;
+    textItems.push({
+      index: idx++,
+      str: item.str,
+      xPct: x / baseCanvas.width * 100,
+      yPctTop: top / baseCanvas.height * 100,
+      wPct: Math.max(width,4) / baseCanvas.width * 100,
+      hPct: height / baseCanvas.height * 100,
+      fontHeightPx,
+      baselinePct: yBaseline / baseCanvas.height * 100,
+    });
+  }
+  const entry = {baseCanvas, viewport, textItems};
+  pageCache.set(pageNum, entry);
+  if(!pageEdits.has(pageNum)) pageEdits.set(pageNum, []);
+  return entry;
+}
+
+function compositeCanvas(pageNum, entry){
+  const {baseCanvas} = entry;
+  const out = document.createElement("canvas");
+  out.width = baseCanvas.width; out.height = baseCanvas.height;
+  const ctx = out.getContext("2d");
+  ctx.drawImage(baseCanvas,0,0);
+  const edits = pageEdits.get(pageNum) || [];
+  for(const ed of edits) drawEditOnCtx(ctx, out.width, out.height, ed);
+  return out;
+}
+
+function drawEditOnCtx(ctx, cw, ch, ed){
+  const x = ed.xPct/100*cw;
+  const topY = ed.yPctTop/100*ch;
+  const w = ed.wPct/100*cw;
+  const h = ed.hPct/100*ch;
+  if(ed.covers){
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(x-2, topY-2, w+4, h+4);
+  }
+  ctx.fillStyle = ed.color || "#111111";
+  ctx.font = `${ed.fontHeightPx}px "Noto Sans TC", sans-serif`;
+  ctx.textBaseline = "alphabetic";
+  const lines = String(ed.text).split("\n");
+  const lineHeight = ed.fontHeightPx * 1.28;
+  const baselineY = topY + ed.fontHeightPx; // approx baseline for first line
+  lines.forEach((line,i)=>{
+    ctx.fillText(line, x, baselineY + i*lineHeight);
+  });
+}
+
+async function showPage(pageNum){
+  currentPage = pageNum;
+  const entry = await renderPageBase(pageNum);
+  const composite = compositeCanvas(pageNum, entry);
+  els.canvas.width = composite.width;
+  els.canvas.height = composite.height;
+  els.canvas.getContext("2d").drawImage(composite,0,0);
+  buildTextLayer(pageNum, entry);
+  highlightRailThumb(pageNum);
+}
+
+function redrawCurrent(){ showPage(currentPage); }
+
+// ---------- Text layer (clickable regions) ----------
+function buildTextLayer(pageNum, entry){
+  els.textLayer.innerHTML = "";
+  const edits = pageEdits.get(pageNum) || [];
+  const editedIdx = new Set(edits.filter(e=>e.sourceIndex!=null).map(e=>e.sourceIndex));
+  entry.textItems.forEach(item=>{
+    const div = document.createElement("div");
+    div.className = "tregion" + (editedIdx.has(item.index) ? " edited" : "");
+    div.style.left = item.xPct+"%";
+    div.style.top = item.yPctTop+"%";
+    div.style.width = item.wPct+"%";
+    div.style.height = item.hPct+"%";
+    div.title = "點擊編輯這段文字";
+    div.addEventListener("click", (e)=>{
+      e.stopPropagation();
+      if(mode!=="edit") return;
+      openInlineEditor(pageNum, item, null);
+    });
+    els.textLayer.appendChild(div);
+  });
+}
+
+els.canvasWrap.addEventListener("click", (e)=>{
+  if(mode!=="add") return;
+  if(e.target.closest(".inline-editor")) return;
+  const rect = els.canvas.getBoundingClientRect();
+  const xPct = (e.clientX - rect.left)/rect.width*100;
+  const yPct = (e.clientY - rect.top)/rect.height*100;
+  const fontHeightPx = Number(els.fontSizeSelect.value) * RENDER_SCALE;
+  openInlineEditor(currentPage, null, {xPctClick:xPct, yPctClick:yPct, fontHeightPx});
+});
+
+function openInlineEditor(pageNum, item, addInfo){
+  document.querySelectorAll(".inline-editor").forEach(n=>n.remove());
+  const rect = els.canvas.getBoundingClientRect();
+  const scale = rect.width / els.canvas.width; // css px per raster px
+
+  let xPct, yPctTop, wPct, hPct, fontHeightPx, sourceIndex, prefillText, existingEdit;
+  const edits = pageEdits.get(pageNum) || [];
+
+  if(addInfo){
+    // new free text box
+    fontHeightPx = addInfo.fontHeightPx;
+    xPct = addInfo.xPctClick;
+    yPctTop = addInfo.yPctClick - (fontHeightPx*0.9)/els.canvas.height*100;
+    wPct = 22; hPct = (fontHeightPx*1.3)/els.canvas.height*100;
+    sourceIndex = null;
+    prefillText = "";
+  } else {
+    existingEdit = edits.find(e=>e.sourceIndex===item.index);
+    xPct = item.xPct; yPctTop = item.yPctTop; wPct = Math.max(item.wPct, 14); hPct = item.hPct;
+    fontHeightPx = item.fontHeightPx;
+    sourceIndex = item.index;
+    prefillText = existingEdit ? existingEdit.text : item.str;
+  }
+
+  const ta = document.createElement("textarea");
+  ta.className = "inline-editor";
+  ta.style.left = xPct+"%";
+  ta.style.top = yPctTop+"%";
+  ta.style.width = "max(" + wPct + "%, 90px)";
+  ta.style.height = "max(" + hPct + "%, " + (fontHeightPx*scale*1.4) + "px)";
+  ta.style.fontSize = (fontHeightPx*scale) + "px";
+  ta.style.color = existingEdit ? existingEdit.color : els.colorPicker.value;
+  ta.value = prefillText;
+  els.canvasWrap.appendChild(ta);
+  ta.focus();
+  ta.select();
+
+  function commit(){
+    const text = ta.value;
+    ta.remove();
+    if(text.trim()===""){
+      if(existingEdit){ removeEdit(pageNum, existingEdit); redrawCurrent(); }
+      return;
+    }
+    if(existingEdit){
+      existingEdit.text = text;
+      existingEdit.color = ta.style.color || existingEdit.color;
+    } else {
+      const newEdit = {
+        id: Math.random().toString(36).slice(2),
+        xPct, yPctTop, wPct, hPct, fontHeightPx,
+        color: sourceIndex==null ? els.colorPicker.value : (els.colorPicker.value),
+        text,
+        covers: sourceIndex!=null,
+        sourceIndex,
+      };
+      pageEdits.get(pageNum).push(newEdit);
+      undoStack.push({page: pageNum, edit: newEdit});
+    }
+    redrawCurrent();
+    updateRailDot(pageNum);
+  }
+
+  ta.addEventListener("keydown", (e)=>{
+    if(e.key==="Enter" && !e.shiftKey){ e.preventDefault(); commit(); }
+    if(e.key==="Escape"){ e.preventDefault(); ta.remove(); }
+  });
+  ta.addEventListener("blur", ()=>{ commit(); });
+}
+
+function removeEdit(pageNum, editObj){
+  const arr = pageEdits.get(pageNum) || [];
+  const i = arr.indexOf(editObj);
+  if(i>-1) arr.splice(i,1);
+}
+
+// ---------- Toolbar ----------
+els.modeEdit.addEventListener("click", ()=>setMode("edit"));
+els.modeAdd.addEventListener("click", ()=>setMode("add"));
+function setMode(m){
+  mode = m;
+  els.modeEdit.classList.toggle("active", m==="edit");
+  els.modeAdd.classList.toggle("active", m==="add");
+  els.editorBody.classList.toggle("add-mode", m==="add");
+}
+
+els.undoBtn.addEventListener("click", ()=>{
+  const last = undoStack.pop();
+  if(!last) return;
+  removeEdit(last.page, last.edit);
+  if(last.page===currentPage) redrawCurrent();
+  updateRailDot(last.page);
+});
+
+els.clearPageBtn.addEventListener("click", ()=>{
+  if(!confirm("清除本頁所有編輯？")) return;
+  pageEdits.set(currentPage, []);
+  for(let i=undoStack.length-1;i>=0;i--){
+    if(undoStack[i].page===currentPage) undoStack.splice(i,1);
+  }
+  redrawCurrent();
+  updateRailDot(currentPage);
+});
+
+els.reuploadBtn.addEventListener("click", ()=>{
+  if(!confirm("重新上傳將會清除目前所有編輯，確定嗎？")) return;
+  pdfDoc=null; pageCache.clear(); pageEdits.clear(); undoStack.length=0;
+  els.fileInput.value="";
+  els.editorScreen.style.display="none";
+  els.uploadScreen.style.display="flex";
+});
+
+// ---------- Page rail ----------
+async function buildPageRail(){
+  els.pageRail.innerHTML = "";
+  for(let p=1;p<=numPages;p++){
+    const wrap = document.createElement("div");
+    wrap.className = "page-thumb";
+    wrap.dataset.page = p;
+    const img = document.createElement("img");
+    wrap.appendChild(img);
+    const label = document.createElement("span");
+    label.className="pnum"; label.textContent = p;
+    wrap.appendChild(label);
+    wrap.addEventListener("click", ()=>showPage(p));
+    els.pageRail.appendChild(wrap);
+    renderThumb(p, img);
+  }
+}
+async function renderThumb(pageNum, imgEl){
+  const page = await pdfDoc.getPage(pageNum);
+  const viewport = page.getViewport({scale: 0.28});
+  const c = document.createElement("canvas");
+  c.width = viewport.width; c.height = viewport.height;
+  await page.render({canvasContext:c.getContext("2d"), viewport}).promise;
+  imgEl.src = c.toDataURL();
+}
+function highlightRailThumb(pageNum){
+  document.querySelectorAll(".page-thumb").forEach(el=>{
+    el.classList.toggle("current", Number(el.dataset.page)===pageNum);
+  });
+}
+function updateRailDot(pageNum){
+  const el = els.pageRail.querySelector(`.page-thumb[data-page="${pageNum}"]`);
+  if(!el) return;
+  let dot = el.querySelector(".edited-dot");
+  const hasEdits = (pageEdits.get(pageNum)||[]).length>0;
+  if(hasEdits && !dot){
+    dot = document.createElement("span");
+    dot.className="edited-dot";
+    el.appendChild(dot);
+  } else if(!hasEdits && dot){
+    dot.remove();
+  }
+}
+
+// ---------- Export ----------
+els.downloadBtn.addEventListener("click", exportPdf);
+
+async function exportPdf(){
+  showLoading("正在產生新的 PDF…");
+  try{
+    const outDoc = await PDFLib.PDFDocument.create();
+    for(let p=1;p<=numPages;p++){
+      els.loadingText.textContent = `正在處理第 ${p} / ${numPages} 頁…`;
+      const entry = await renderPageBase(p);
+      const composite = compositeCanvas(p, entry);
+      const pngBytes = await new Promise(res=>{
+        composite.toBlob(async blob=>{
+          res(new Uint8Array(await blob.arrayBuffer()));
+        }, "image/png");
+      });
+      const pngImage = await outDoc.embedPng(pngBytes);
+      const origViewport = (await pdfDoc.getPage(p)).getViewport({scale:1});
+      const pdfPage = outDoc.addPage([origViewport.width, origViewport.height]);
+      pdfPage.drawImage(pngImage, {x:0, y:0, width: origViewport.width, height: origViewport.height});
+    }
+    const bytes = await outDoc.save();
+    const blob = new Blob([bytes], {type:"application/pdf"});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${fileNameBase}-已編輯.pdf`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url), 4000);
+  }catch(err){
+    console.error(err);
+    alert("匯出失敗，請再試一次。");
+  }finally{
+    hideLoading();
+  }
+}
+
+// close any open inline editor on resize/scroll to avoid mispositioning
+window.addEventListener("resize", ()=>{
+  document.querySelectorAll(".inline-editor").forEach(n=>n.dispatchEvent(new Event("blur")));
+});
+</script>
+</body>
+</html>
